@@ -1,0 +1,114 @@
+{
+  "name": "db-bucket",
+  "version": "1.0.0",
+  "description": "Secure, zero-bucket database image storage for TypeScript — native binary blobs for MongoDB, PostgreSQL, SQLite, and Prisma.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Sumit Kumar Dubey <sumitkumardubey1180@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Alakatraz1/db-bucket.git"
+  },
+  "homepage": "https://github.com/Alakatraz1/db-bucket#readme",
+  "bugs": {
+    "url": "https://github.com/Alakatraz1/db-bucket/issues"
+  },
+  "keywords": [
+    "image-storage",
+    "database",
+    "blob",
+    "bytea",
+    "mongodb",
+    "postgres",
+    "sqlite",
+    "prisma",
+    "nextjs",
+    "webp",
+    "security",
+    "magic-bytes",
+    "zero-bucket"
+  ],
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./dist/client/index.js",
+      "require": "./dist/client/index.cjs"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./dist/server/index.js",
+      "require": "./dist/server/index.cjs"
+    },
+    "./adapters/mongodb": {
+      "types": "./dist/adapters/mongodb.d.ts",
+      "import": "./dist/adapters/mongodb.js",
+      "require": "./dist/adapters/mongodb.cjs"
+    },
+    "./adapters/postgres": {
+      "types": "./dist/adapters/postgres.d.ts",
+      "import": "./dist/adapters/postgres.js",
+      "require": "./dist/adapters/postgres.cjs"
+    },
+    "./adapters/sqlite": {
+      "types": "./dist/adapters/sqlite.d.ts",
+      "import": "./dist/adapters/sqlite.js",
+      "require": "./dist/adapters/sqlite.cjs"
+    },
+    "./adapters/prisma": {
+      "types": "./dist/adapters/prisma.d.ts",
+      "import": "./dist/adapters/prisma.js",
+      "require": "./dist/adapters/prisma.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "mongodb": ">=5.0.0",
+    "pg": ">=8.0.0",
+    "better-sqlite3": ">=9.0.0",
+    "@prisma/client": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "mongodb": {
+      "optional": true
+    },
+    "pg": {
+      "optional": true
+    },
+    "better-sqlite3": {
+      "optional": true
+    },
+    "@prisma/client": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
