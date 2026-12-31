@@ -7,7 +7,7 @@
   "author": "Sumit Kumar Dubey <sumitkumardubey1180@gmail.com>",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Alakatraz1/db-bucket.git"
+    "url": "git+https://github.com/Alakatraz1/db-bucket.git"
   },
   "homepage": "https://github.com/Alakatraz1/db-bucket#readme",
   "bugs": {
