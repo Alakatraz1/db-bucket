@@ -24,7 +24,24 @@
 
 **`db-bucket`** is a framework-agnostic, **zero-dependency** TypeScript package that compresses, validates, stores, queries, and serves images directly inside your existing database as **native binary blobs** (`BSON BinData`, `BYTEA`, `BLOB`, Prisma `Bytes`) — never Base64 strings and with zero external object storage buckets required.
 
-Works cleanly with **Next.js (App Router / Pages)**, **Express**, **SvelteKit**, **Nuxt**, **Remix**, and Edge runtimes.
+Works cleanly with **Next.js (App Router / Pages)**, **Express**, **SvelteKit**, **Nuxt**, **Remix**, **Hono**, and Edge runtimes.
+
+## Documentation & AI Agent Support
+
+Full guides ship right inside the repo **and** inside `node_modules/db-bucket/` so both humans and AI coding agents (Cursor, Claude Code, Antigravity, Copilot, Windsurf) get exact, hallucination-free integrations:
+
+| Guide | What It Covers |
+| --- | --- |
+| [Getting Started](./docs/getting-started.md) | Mental model, install, Browser/Node/Edge import matrix, 60-second `InMemoryAdapter` setup |
+| [API Reference](./docs/api-reference.md) | Every export, option, default, error class, validation helper, and custom `DbBucketAdapter` guide |
+| [Database Adapters](./docs/adapters.md) | Production setups, indexes, and SQL/Prisma schemas for MongoDB, PostgreSQL, SQLite, and Prisma |
+| [Framework Guides](./docs/frameworks.md) | Copy-paste recipes for Next.js App Router, Express, SvelteKit, Remix, Nuxt/Nitro, and Hono |
+| [Security Guide](./docs/security.md) | 7 defense-in-depth shields, private image caching warning, Redis/Upstash rate limiting, RBAC patterns |
+| [Pagination & Migration](./docs/migration.md) | Cursor pagination cookbook and zero-downtime migration to AWS S3 or Cloudflare R2 |
+| [`AGENTS.md`](./AGENTS.md) | Strict import boundaries, mandatory security checklist, and canonical signatures for AI agents |
+| [`llms.txt`](./llms.txt) / [`llms-full.txt`](./llms-full.txt) | Standard `llmstxt.org` index and single-file complete LLM context pack |
+
+> **Using an AI coding agent?** Tell it: *"Read `node_modules/db-bucket/llms-full.txt` and `node_modules/db-bucket/AGENTS.md`, then integrate `db-bucket` into this project."*
 
 ## Why `db-bucket`?
 

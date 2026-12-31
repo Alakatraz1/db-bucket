@@ -71,6 +71,10 @@
   },
   "files": [
     "dist",
+    "docs",
+    "AGENTS.md",
+    "llms.txt",
+    "llms-full.txt",
     "README.md",
     "LICENSE"
   ],

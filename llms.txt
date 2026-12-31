@@ -1,0 +1,23 @@
+# db-bucket
+
+> Secure, zero-bucket database image storage for TypeScript. Compress, validate, store, query, and serve images directly inside MongoDB, PostgreSQL, SQLite, or Prisma as native binary blobs (BSON BinData, BYTEA, BLOB, Prisma Bytes) with zero runtime dependencies.
+
+## AI Agent Quick Context
+
+- [Full LLM Documentation](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/llms-full.txt): Single-file complete API reference, schemas, security rules, framework recipes, and S3/R2 migration guide.
+- [AGENTS.md](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/AGENTS.md): Strict import boundaries, mandatory security rules, and exact method signatures for AI coding agents.
+
+## Documentation
+
+- [Getting Started](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/docs/getting-started.md): Mental model, installation, subpath import matrix, and 60-second `InMemoryAdapter` prototype.
+- [API Reference](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/docs/api-reference.md): Exhaustive reference for every class, function, option, default, error class, and custom `DbBucketAdapter` contract.
+- [Database Adapters](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/docs/adapters.md): Setup, SQL/Prisma schemas, and production notes for MongoDB, PostgreSQL, SQLite, and Prisma.
+- [Framework Guides](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/docs/frameworks.md): Complete recipes for Next.js App Router, Express, SvelteKit, Remix / React Router v7, Nuxt / Nitro, and Hono.
+- [Security Guide](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/docs/security.md): 7 defense-in-depth protections, private image caching warning, distributed Redis/Upstash rate limiting, and RBAC patterns.
+- [Pagination & S3/R2 Migration](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/docs/migration.md): Cursor pagination cookbook and zero-downtime migration to AWS S3 or Cloudflare R2.
+
+## Links
+
+- [GitHub Repository](https://github.com/Alakatraz1/db-bucket)
+- [npm Package](https://www.npmjs.com/package/db-bucket)
+- [README](https://raw.githubusercontent.com/Alakatraz1/db-bucket/main/README.md)

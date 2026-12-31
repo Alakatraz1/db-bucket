@@ -1,0 +1,380 @@
+# db-bucket — Complete LLM & AI Agent Reference (v1.0.0)
+
+Zero-dependency, framework-agnostic TypeScript package for storing images directly inside existing databases as **native binary blobs** (`BSON BinData`, `BYTEA`, `BLOB`, Prisma `Bytes`) — never Base64 text. Dual ESM + CJS with `.d.ts`/`.d.cts`. Node >= 18.0.0. MIT license.
+Repo: https://github.com/Alakatraz1/db-bucket
+npm:  https://www.npmjs.com/package/db-bucket
+
+---
+
+## 1. Install & Subpath Exports
+
+```bash
+npm install db-bucket
+# Install ONLY the DB driver you already use (all peerDependencies are optional):
+# npm install mongodb | pg | better-sqlite3 | @prisma/client
+```
+
+| Subpath | Runtime | Exports |
+| --- | --- | --- |
+| `db-bucket` | Universal | Errors, constants, validation/sanitization helpers, TypeScript types |
+| `db-bucket/client` | Browser ONLY | `prepareBlobUpload`, `uploadPreparedImage`, client types |
+| `db-bucket/server` | Node / Edge | `DbBucket`, magic-byte, binary, crypto, rateLimit, HTTP, migrations, `InMemoryAdapter`, + re-exports `db-bucket` |
+| `db-bucket/adapters/mongodb` | Node | `MongoDBAdapter`, `MongoDBAdapterOptions`, `MongoCollectionLike`, `BsonBinaryConstructor` |
+| `db-bucket/adapters/postgres` | Node | `PostgresAdapter`, `POSTGRES_SCHEMA_SQL`, `getPostgresSchemaSql`, `PostgresAdapterOptions`, `PostgresClientLike` |
+| `db-bucket/adapters/sqlite` | Node | `SQLiteAdapter`, `SQLITE_SCHEMA_SQL`, `getSqliteSchemaSql`, `SQLiteAdapterOptions`, `SQLiteDatabaseLike`, `SQLiteStatementLike` |
+| `db-bucket/adapters/prisma` | Node | `PrismaAdapter`, `PRISMA_SCHEMA_SNIPPET`, `PrismaAdapterOptions`, `PrismaImageDelegateLike` |
+
+---
+
+## 2. Hard Rules for AI Agents
+
+1. NEVER import `db-bucket/server` or `db-bucket/adapters/*` in browser/`'use client'` files.
+2. NEVER import `db-bucket/client` on the server (needs `OffscreenCanvas` or DOM `<canvas>`).
+3. NEVER store Base64 strings. Pass `File`, `Blob`, `Uint8Array`, `ArrayBuffer`, `Buffer`, or Data URL straight to `bucket.upload()` — it enforces size limits pre-decode and converts to raw binary bytes.
+4. NEVER bypass `bucket.serve()`, `createImageResponse()`, or `writeNodeImageResponse()` when sending images over HTTP.
+5. ALWAYS derive `ownerId` from the verified server session, NEVER from request form data.
+6. ALWAYS pass `cacheControl: 'private, max-age=3600'` (or `'private, no-cache'`) for authenticated private images. Default is `'public, max-age=31536000, immutable'`.
+7. ALWAYS catch `DbBucketError` and return `err.statusCode` (`400/403/404/413/415/429`). Set `Retry-After` if `err instanceof RateLimitExceededError && err.retryAfterSeconds`.
+8. Do NOT invent exports or config options not listed below.
+
+---
+
+## 3. Exact Exports & Types (`db-bucket`)
+
+Constants:
+- `ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const`
+- `DEFAULT_MAX_FILE_SIZE_BYTES = 512 * 1024` (524288)
+- `UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i`
+- `OBJECT_ID_REGEX = /^[0-9a-f]{24}$/i`
+
+Errors (all extend `DbBucketError extends Error` with `code`, `statusCode`, `details?`):
+- `ValidationError` (400, `'VALIDATION_ERROR'`)
+- `UnauthorizedError` (403, `'UNAUTHORIZED'`)
+- `NotFoundError` (404, `'NOT_FOUND'`)
+- `PayloadTooLargeError` (413, `'PAYLOAD_TOO_LARGE'`)
+- `InvalidFileTypeError` (415, `'INVALID_FILE_TYPE'`)
+- `RateLimitExceededError` (429, `'RATE_LIMIT_EXCEEDED'`, `retryAfterSeconds?: number`)
+
+Validation helpers:
+- `extensionForMimeType(mimeType?) => string`
+- `isAllowedMimeType(value) => value is AllowedImageMimeType`
+- `isValidId(id, customValidator?) => id is string`
+- `assertValidId(id, customValidator?) => string`
+- `sanitizeFilename(name?, mimeType?) => string` (strips paths, `..`, quotes, `;`, `\r\n`, control chars; max 128)
+- `sanitizeMetadata(input?, maxDepth = 4) => Record<string, unknown>` (strips `__proto__`, `constructor`, `prototype`, `$*`, `*.*`; max 50 keys/obj)
+- `sanitizeTags(tags?) => string[]` (max 32 tags, max 64 chars, deduplicated, strips control chars & leading `$`)
+- `sanitizeOwnerId(ownerId?) => string | undefined` (max 128, rejects `$`-prefix & control chars)
+- `validateQueryOptions(options?, customIdValidator?) => NormalizedQueryOptions` (limit default 20, clamped 1..100)
+
+Core interfaces:
+```ts
+type AllowedImageMimeType = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif';
+interface ImageMetadata {
+  id: string;
+  mimeType: AllowedImageMimeType;
+  sizeBytes: number;
+  sha256: string;
+  originalName: string;
+  width?: number;
+  height?: number;
+  ownerId?: string;
+  tags: string[];
+  metadata: Record<string, unknown>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+interface ImageRecord extends ImageMetadata { data: Uint8Array; }
+type BinaryInput = Uint8Array | ArrayBuffer | ArrayBufferView | string | Blob;
+interface UploadOptions<TContext = unknown> {
+  originalName?: string;
+  ownerId?: string;
+  tags?: string[];
+  metadata?: Record<string, unknown>;
+  deduplicate?: boolean;
+  rateLimitKey?: string;
+  context?: TContext;
+  id?: string;
+}
+interface QueryOptions {
+  tags?: string[];
+  ownerId?: string;
+  mimeType?: AllowedImageMimeType;
+  limit?: number;
+  cursor?: string;
+}
+interface QueryResult { items: ImageMetadata[]; nextCursor: string | null; }
+interface ServeOptions {
+  request?: { headers: Headers | Record<string, string | string[] | undefined> };
+  headers?: Headers | Record<string, string | string[] | undefined>;
+  cacheControl?: string;
+  disposition?: 'inline' | 'attachment';
+}
+interface DbBucketAdapter {
+  insert(record: ImageRecord): Promise<ImageMetadata>;
+  findById(id: string): Promise<ImageRecord | null>;
+  findMetadataById(id: string): Promise<ImageMetadata | null>;
+  findByHash(sha256: string, ownerId?: string): Promise<ImageMetadata | null>;
+  query(options: NormalizedQueryOptions): Promise<QueryResult>;
+  delete(id: string): Promise<boolean>;
+}
+```
+
+---
+
+## 4. Client API (`db-bucket/client`)
+
+```ts
+prepareBlobUpload(file: File | Blob, options?: {
+  maxDimension?: number;                         // default: 800
+  quality?: number;                              // default: 0.75
+  preferredFormat?: 'image/webp' | 'image/jpeg'; // default: 'image/webp' (auto JPEG fallback)
+  maxInputSizeBytes?: number;                    // default: 20 * 1024 * 1024
+}): Promise<{
+  data: Uint8Array;
+  blob: Blob;
+  mimeType: 'image/webp' | 'image/jpeg';
+  originalName: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+}>;
+
+uploadPreparedImage(url: string, prepared: PreparedBlobUpload, options?: {
+  method?: 'POST' | 'PUT';          // default: 'POST'
+  mode?: 'multipart' | 'binary';    // default: 'multipart'
+  fieldName?: string;               // default: 'file'
+  headers?: Record<string, string>;
+  ownerId?: string;
+  tags?: string[];
+  metadata?: Record<string, unknown>;
+  signal?: AbortSignal;
+  credentials?: RequestCredentials;
+}): Promise<Response>;
+```
+
+Notes:
+- Rejects non-`image/*`, `image/svg+xml`, empty files, and files > `maxInputSizeBytes`.
+- Canvas re-encoding strips EXIF/GPS metadata automatically.
+
+---
+
+## 5. Server API (`db-bucket/server`)
+
+```ts
+new DbBucket<TContext = unknown>({
+  adapter: DbBucketAdapter,           // required
+  maxFileSizeBytes?: number,          // default: 524288 (512 KB)
+  allowedMimeTypes?: readonly AllowedImageMimeType[],
+  maxWidth?: number,
+  maxHeight?: number,
+  deduplicate?: boolean,              // default: false
+  verifyIntegrity?: boolean,          // default: false
+  authorize?: (record: ImageMetadata, context: TContext | undefined, action: 'get' | 'delete' | 'serve') => boolean | Promise<boolean>,
+  rateLimit?: (key: string, context: TContext | undefined) => boolean | { allowed: boolean; retryAfterSeconds?: number } | Promise<...>,
+  idValidator?: (id: string) => boolean,
+  idGenerator?: () => string,         // default: crypto.randomUUID
+  defaultCacheControl?: string,       // default: 'public, max-age=31536000, immutable'
+});
+```
+
+Methods:
+- `bucket.upload(input, options?)` -> `Promise<ImageMetadata>`
+- `bucket.getMetadata(id, context?)` -> `Promise<ImageMetadata>` (NO blob read)
+- `bucket.get(id, context?)` -> `Promise<ImageRecord>` (includes `data: Uint8Array`)
+- `bucket.serve(id, options?, context?)` -> `Promise<Response>` (checks `If-None-Match` against metadata `sha256` BEFORE calling `findById`; returns `304` with zero blob reads on hit)
+- `bucket.query(options?)` -> `Promise<QueryResult>` (NO blob reads; cursor pagination)
+- `bucket.delete(id, context?)` -> `Promise<boolean>` (NO blob read)
+- `bucket.exportAll(options?)` -> `AsyncGenerator<ImageRecord>` (`{ batchSize?, ownerId?, tags?, mimeType? }`)
+- `bucket.migrateTo(writer, options?)` -> `Promise<{ processed: number; totalBytes: number }>` (`{ batchSize?, dryRun?, onProgress?, ownerId?, tags?, mimeType? }`)
+
+Hardened HTTP headers set by `serve()` / `createImageResponse()` / `writeNodeImageResponse()`:
+- `Content-Type`: server-verified magic-byte MIME
+- `X-Content-Type-Options: nosniff`
+- `Content-Security-Policy: default-src 'none'; img-src 'self'; sandbox`
+- `Content-Disposition: <inline|attachment>; filename="<sanitized>"`
+- `Cache-Control`: `options.cacheControl ?? defaultCacheControl`
+- `ETag: "<sha256>"`
+
+Additional server exports:
+- `detectImageMimeType`, `assertValidImageMagicBytes`, `extractImageDimensions`
+- `toBinaryBytes`, `toBufferOrBytes`, `computeSha256Hex`, `generateId`
+- `createMemoryRateLimiter({ maxUploadsPerKey, windowMs })`
+- `DEFAULT_CACHE_CONTROL`, `DEFAULT_IMAGE_CSP`, `buildSecurityHeaders`, `getHeaderValue`, `matchesIfNoneMatch`, `createImageResponse`, `writeNodeImageResponse`
+- `exportAllImages`, `migrateBucket`, `InMemoryAdapter`
+
+---
+
+## 6. All 4 Adapters + Schemas
+
+### MongoDB (`db-bucket/adapters/mongodb`)
+```ts
+import { MongoClient, Binary } from 'mongodb';
+import { MongoDBAdapter } from 'db-bucket/adapters/mongodb';
+
+const client = await new MongoClient(process.env.MONGO_URL!).connect();
+const adapter = new MongoDBAdapter({
+  collection: client.db('app').collection('db_bucket_images'),
+  Binary, // optional; Node Buffer also encodes natively as BSON BinData subtype 0
+});
+await adapter.ensureIndexes();
+```
+Metadata projection: `{ projection: { data: 0 } }`. Max MongoDB doc size is 16 MB.
+
+### PostgreSQL (`db-bucket/adapters/postgres`)
+```ts
+import { Pool } from 'pg';
+import { PostgresAdapter, POSTGRES_SCHEMA_SQL, getPostgresSchemaSql } from 'db-bucket/adapters/postgres';
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const adapter = new PostgresAdapter({ client: pool, tableName: 'db_bucket_images' });
+await adapter.ensureSchema();
+```
+```sql
+CREATE TABLE IF NOT EXISTS db_bucket_images (
+  id TEXT PRIMARY KEY,
+  mime_type TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  sha256 CHAR(64) NOT NULL,
+  original_name TEXT NOT NULL,
+  width INTEGER,
+  height INTEGER,
+  owner_id TEXT,
+  tags TEXT[] NOT NULL DEFAULT '{}',
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  data BYTEA NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_db_bucket_images_sha256 ON db_bucket_images (sha256, owner_id);
+CREATE INDEX IF NOT EXISTS idx_db_bucket_images_owner_created ON db_bucket_images (owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_db_bucket_images_tags ON db_bucket_images USING GIN (tags);
+CREATE INDEX IF NOT EXISTS idx_db_bucket_images_mime ON db_bucket_images (mime_type);
+```
+
+### SQLite (`db-bucket/adapters/sqlite`)
+```ts
+import Database from 'better-sqlite3';
+import { SQLiteAdapter, SQLITE_SCHEMA_SQL, getSqliteSchemaSql } from 'db-bucket/adapters/sqlite';
+
+const db = new Database('app.db');
+db.pragma('journal_mode = WAL');
+const adapter = new SQLiteAdapter({ db, tableName: 'db_bucket_images' });
+adapter.ensureSchema(); // sync
+```
+Stores `created_at`/`updated_at` as epoch `INTEGER`, `tags`/`metadata` as JSON `TEXT`, `data` as `BLOB`, tag queries use parameterized `json_each(tags)`.
+
+### Prisma (`db-bucket/adapters/prisma`)
+```prisma
+model DbBucketImage {
+  id           String   @id
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  originalName String
+  width        Int?
+  height       Int?
+  ownerId      String?
+  tags         String[]
+  metadata     Json
+  data         Bytes
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([sha256, ownerId])
+  @@index([ownerId, createdAt])
+  @@index([mimeType])
+}
+```
+```ts
+import { PrismaClient } from '@prisma/client';
+import { PrismaAdapter } from 'db-bucket/adapters/prisma';
+
+const prisma = new PrismaClient();
+const adapter = new PrismaAdapter({
+  model: prisma.dbBucketImage,
+  // Set true for SQLite Prisma schemas with String tags/metadata (skips DB-level tags filter):
+  serializeJsonFields: false,
+});
+```
+
+---
+
+## 7. Framework Snippets
+
+### Next.js App Router
+```ts
+// app/api/images/route.ts
+import { NextRequest, NextResponse } from 'next/server';
+import { DbBucketError } from 'db-bucket';
+import { bucket } from '@/lib/bucket';
+
+export async function POST(req: NextRequest) {
+  try {
+    const form = await req.formData();
+    const file = form.get('file');
+    if (!(file instanceof File)) return NextResponse.json({ error: 'Missing file' }, { status: 400 });
+    const meta = await bucket.upload(file, { originalName: file.name, ownerId: 'user-123' });
+    return NextResponse.json(meta, { status: 201 });
+  } catch (err) {
+    if (err instanceof DbBucketError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.statusCode });
+    }
+    throw err;
+  }
+}
+
+// app/api/images/[id]/route.ts
+export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    return await bucket.serve(id, { request: req });
+  } catch (err) {
+    if (err instanceof DbBucketError) {
+      return NextResponse.json({ error: err.message, code: err.code }, { status: err.statusCode });
+    }
+    throw err;
+  }
+}
+```
+
+### Express
+```ts
+app.get('/api/images/:id', async (req, res, next) => {
+  try {
+    const record = await bucket.get(req.params.id);
+    writeNodeImageResponse(res, record, req.headers);
+  } catch (err) {
+    next(err);
+  }
+});
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof DbBucketError) {
+    res.status(err.statusCode).json({ error: err.message, code: err.code });
+    return;
+  }
+  res.status(500).json({ error: 'Internal server error' });
+});
+```
+
+### Hono
+```ts
+app.get('/api/images/:id', (c) => bucket.serve(c.req.param('id'), { request: c.req.raw }));
+```
+
+### S3 / Cloudflare R2 Migration
+```ts
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { extensionForMimeType } from 'db-bucket';
+
+await bucket.migrateTo(
+  async (img) => {
+    await s3.send(new PutObjectCommand({
+      Bucket: process.env.R2_BUCKET!,
+      Key: `images/${img.id}.${extensionForMimeType(img.mimeType)}`,
+      Body: img.data,
+      ContentType: img.mimeType,
+    }));
+  },
+  { batchSize: 50, dryRun: false, onProgress: console.log },
+);
+```
