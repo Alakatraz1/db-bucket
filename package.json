@@ -1,6 +1,6 @@
 {
   "name": "db-bucket",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Secure, zero-bucket database image storage for TypeScript — native binary blobs for MongoDB, PostgreSQL, SQLite, and Prisma.",
   "type": "module",
   "license": "MIT",
